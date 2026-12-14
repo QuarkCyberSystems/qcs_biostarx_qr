@@ -1,16 +1,66 @@
-### QCS BiostarX QR
+# QCS BiostarX QR
 
-QR Code Generator for Biostar X by QCS
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](license.txt)
+[![Frappe v16](https://img.shields.io/badge/Frappe-v16-blue.svg)](https://github.com/frappe/frappe)
 
-### Installation
+QR Code Generator for BioStar X by Quark Cyber Systems. Receives an API call from Salesforce, creates a static visitor code and pushes it to the user in BioStar X.
 
-You can install this app using the [bench](https://github.com/frappe/bench) CLI:
+> **Scope:** the Salesforce-facing API and BioStar X credential handling only. Access groups, validity periods and user limits are managed inside BioStar X.
+
+## Features
+
+- **Salesforce API** — `POST /api/method/qcs_biostarx_qr.api.assign_code` generates a static visitor QR code for a BioStar X user, enrolls it and returns it as `token`. Requires the **BioStarX QR API** role and a Frappe API key/secret (`Authorization: token key:secret`).
+- **Two code types** — ASCII (default) is enrolled as a QR/Barcode card, Numeric as a CSN card. The default, prefix, length and character set are configurable.
+- **Safe retries** — repeating a call returns the same code; `replace=1` issues a new one and detaches the old card.
+- **Clear failures** — 503 "please try again later" when BioStar X does not respond, 404 for an unknown user, 400 for invalid input, 502 when BioStar X rejects the request.
+- **Audit log** of every generated code.
+
+Request: `{"user_id": "1001", "code_type": "ASCII", "replace": 0}` (`code_type` and `replace` optional).
+Success: `{"status": "success", "user_id": "1001", "token": "<code>", "code_type": "ASCII", "created": true}`.
+
+## DocTypes
+
+- **BioStarX QR Settings** (single) — BioStar X private cloud URL and login, SSL and timeout, code generation defaults, *Test Connection*.
+- **BioStarX QR Log** — one row per generated code (user, type, code, status, BioStar card id, error), series `BXQ.YY.MM.DD.#####`.
+
+## Architecture
+
+```
+qcs_biostarx_qr/
+  api.py                      whitelisted endpoint for Salesforce
+  install.py                  creates the "BioStarX QR API" role
+  biostarx/
+    client.py                 BioStar X REST client (login, cards, users)
+    codegen.py                ASCII / Numeric code generation
+    service.py                assign / replace logic and logging
+  qcs_biostarx_qr/
+    doctype/                  BioStarX QR Settings, BioStarX QR Log
+    workspace/, sidebar/      QCS BiostarX QR workspace
+  tests/                      client, service and API tests (BioStar X mocked)
+```
+
+## Installation
 
 ```bash
 cd $PATH_TO_YOUR_BENCH
-bench get-app $URL_OF_THIS_REPO --branch develop
-bench install-app qcs_biostarx_qr
+bench get-app https://github.com/QuarkCyberSystems/qcs_biostarx_qr --branch version-16
+bench --site <site> install-app qcs_biostarx_qr
 ```
+
+## Development
+
+```bash
+bench get-app https://github.com/QuarkCyberSystems/qcs_biostarx_qr --branch develop
+bench --site <site> install-app qcs_biostarx_qr
+bench --site <site> migrate
+bench --site <site> run-tests --app qcs_biostarx_qr
+bench build --app qcs_biostarx_qr
+bench --site <site> clear-cache
+```
+
+### Branches and releases
+
+`develop` is ongoing work, `version-16` is released code, and `version-16-hotfix` is for quick fixes against what is released. Releases are automatic: merging a PR that bumps `__version__` into `version-16` tags `v16.MAJOR.MINOR` and publishes the GitHub Release from that version's `CHANGELOG.md` section. See [CHANGELOG.md § Versioning](./CHANGELOG.md#versioning) for the full process.
 
 ### Contributing
 
@@ -21,34 +71,26 @@ cd apps/qcs_biostarx_qr
 pre-commit install
 ```
 
-Pre-commit is configured to use the following tools for checking and formatting your code:
+### CI
 
-- ruff
-- eslint
-- prettier
-- pyupgrade
+GitHub Actions workflows:
+
+- *Release*: when `version-16` gets a new `__version__`, tags `vX.Y.Z` and publishes the GitHub Release from that version's `CHANGELOG.md` section.
+- *Sync Branches*: after every push to `version-16`, opens and merges PRs into `version-16-hotfix` and `develop` where they lack files, so nothing is merged back by hand.
+- *Branch Policy*: fails pull requests into `version-16` that do not come from `develop` or `version-16-hotfix`.
 
 ### License
 
-mit
+This project is licensed under the [MIT License](license.txt).
 
-### Salesforce API
+## Changelog
 
-Configure the BioStar X private cloud in **BioStarX QR Settings** (use *Test Connection*), then create an API user
-with the **BioStarX QR API** role and generate its API key/secret.
+See [CHANGELOG.md](./CHANGELOG.md).
 
-```
-POST /api/method/qcs_biostarx_qr.api.assign_code
-Authorization: token <api_key>:<api_secret>
+---
 
-{"user_id": "1001", "code_type": "ASCII", "replace": 0}
-```
-
-- `user_id` is the BioStar X user ID. `code_type` is optional (`ASCII` or `Numeric`, default from settings).
-  ASCII codes are enrolled as a QR/Barcode credential, Numeric codes as a CSN card.
-- Success (200): `{"status": "success", "user_id": "1001", "token": "<code>", "code_type": "ASCII", "created": true}`.
-  Repeating the call returns the same code (`created: false`) unless `replace` is 1.
-- 400 invalid request, 404 user not found in BioStar X, 503 BioStar X not reachable ("please try again later"),
-  502 BioStar X rejected the request.
-
-Every generated code is recorded in **BioStarX QR Log**.
+<p align="center">
+  <strong>Quark Cyber Systems FZC</strong><br>
+  <a href="mailto:support@quarkcs.com">support@quarkcs.com</a><br>
+  <sub>&copy; 2026 Quark Cyber Systems FZC. All rights reserved.</sub>
+</p>

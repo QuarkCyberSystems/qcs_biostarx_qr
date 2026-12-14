@@ -1,0 +1,112 @@
+name: Release
+
+# Tags and publishes a GitHub Release when version-16 gets a new version.
+#
+# Merging a PR that bumps __version__ in qcs_biostarx_qr/__init__.py into version-16
+# creates the vX.Y.Z tag on that commit and a GitHub Release whose notes are that
+# version's section of CHANGELOG.md. Nothing to tag by hand. Pushing a vX.Y.Z tag
+# yourself still works and is checked the same way. Pushes to version-16 that do
+# not change the version are skipped, because a release for that version already exists.
+#
+# Fails (and publishes nothing) when the tag is not on version-16, the tag does not match
+# __version__, the version is not newer than the latest tag, or CHANGELOG.md has no
+# "## [X.Y.Z]" section. See CHANGELOG.md § Versioning for the release process.
+
+on:
+  push:
+    branches:
+      - version-16
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_BRANCH: version-16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the commit is on version-16
+        run: |
+          if [ "$GITHUB_REF_TYPE" = branch ] && [ "$GITHUB_REF_NAME" != "$RELEASE_BRANCH" ]; then
+            echo "::error::Run this workflow on $RELEASE_BRANCH, not $GITHUB_REF_NAME."
+            exit 1
+          fi
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$RELEASE_BRANCH"; then
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on $RELEASE_BRANCH. Release from $RELEASE_BRANCH only."
+            exit 1
+          fi
+
+      - name: Work out the version
+        id: version
+        run: |
+          app_version=$(sed -nE "s/^__version__ = [\"']([^\"']+)[\"'].*/\1/p" qcs_biostarx_qr/__init__.py)
+          if [ -z "$app_version" ]; then
+            echo "::error::Could not read __version__ from qcs_biostarx_qr/__init__.py."
+            exit 1
+          fi
+          version="$app_version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [ "$version" != "$app_version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match __version__ = $app_version in qcs_biostarx_qr/__init__.py."
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "Release v$version already exists; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          latest=$(git tag -l 'v*.*.*' | grep -vx "v$version" | sort -V | tail -1)
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "${latest#v}" "$version" | sort -V | tail -1)" != "$version" ]; then
+            echo "::error::Version $version is not newer than the latest tag $latest. Bump __version__ before releasing."
+            exit 1
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        if: steps.version.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v header="## [$VERSION]" '
+            index($0, header) == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md has no '## [$VERSION]' section. Add one before releasing."
+            exit 1
+          fi
+
+      - name: Tag and create the GitHub release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            target=(--verify-tag)
+          else
+            target=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$tag" "${target[@]}" \
+            --title "$tag" \
+            --notes-file release-notes.md

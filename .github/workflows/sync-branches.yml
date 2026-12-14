@@ -1,0 +1,93 @@
+name: Sync Branches
+
+# Keeps version-16-hotfix and develop from drifting behind version-16.
+#
+# Every push to version-16 opens a PR from version-16 into each of them and
+# merges it with a merge commit (set AUTO_MERGE to "false" to merge by hand).
+# A PR is opened only when version-16 has file changes the target does not, so:
+#   - a regular release (develop -> version-16) syncs version-16-hotfix and leaves develop
+#     alone, because develop already has those files;
+#   - a hotfix release syncs both, so the fix reaches develop without a manual merge.
+# Nobody should merge version-16 back into develop by hand. It only trades one merge
+# commit between the branches forever.
+#
+# This cannot loop: it runs only on pushes to version-16, never writes to it, and
+# commits pushed with GITHUB_TOKEN do not trigger workflows.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests" enabled in
+# Settings > Actions > General, and contents: write below (merging a PR needs it,
+# pull-requests: write alone fails with "Resource not accessible by integration"). PRs opened with GITHUB_TOKEN do not trigger
+# other workflows, so CI does not run on them; the commits already passed CI
+# on their way into version-16.
+
+on:
+  push:
+    branches:
+      - version-16
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-branches
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync version-16 into hotfix and develop
+    runs-on: ubuntu-latest
+    env:
+      SOURCE: version-16
+      TARGETS: version-16-hotfix develop
+      AUTO_MERGE: "true"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Open and merge the sync PRs
+        run: |
+          git fetch --no-tags origin "$SOURCE"
+          failed=0
+          for target in $TARGETS; do
+            echo "== $SOURCE -> $target"
+            if ! git ls-remote --exit-code --heads origin "$target" > /dev/null; then
+              echo "::error::Branch $target does not exist. Create it from $SOURCE first."
+              failed=1
+              continue
+            fi
+            git fetch --no-tags origin "$target"
+
+            base=$(git merge-base "origin/$target" "origin/$SOURCE")
+            if git diff --quiet "$base" "origin/$SOURCE"; then
+              echo "$SOURCE has no file changes that $target lacks; nothing to sync."
+              continue
+            fi
+
+            pr=$(gh pr list --base "$target" --head "$SOURCE" --state open --json number --jq '.[0].number')
+            if [ -n "$pr" ]; then
+              echo "Sync PR #$pr is already open; it now includes the new commits."
+            else
+              url=$(gh pr create \
+                --base "$target" \
+                --head "$SOURCE" \
+                --title "chore: sync $target with $SOURCE" \
+                --body "Automated PR: brings what is released on \`$SOURCE\` into \`$target\`, opened by the *Sync Branches* workflow after $SOURCE moved to ${GITHUB_SHA::7}. Merge with a merge commit (not squash), so the branches share history.")
+              pr="${url##*/}"
+              echo "Opened $url"
+            fi
+
+            [ "$AUTO_MERGE" = "true" ] || continue
+            merged=0
+            for attempt in 1 2 3; do
+              if gh pr merge "$pr" --merge; then merged=1; break; fi
+              sleep 5
+            done
+            if [ "$merged" = 0 ]; then
+              echo "::warning::Could not merge PR #$pr into $target automatically (conflict or a required check). Merge it by hand with a merge commit."
+            fi
+          done
+          exit "$failed"

@@ -1,0 +1,37 @@
+name: Branch Policy
+
+# version-16 is the release branch: it may only be updated by a pull
+# request from develop (regular releases) or version-16-hotfix (quick
+# bug fixes). This check fails any other PR into it.
+#
+# Only ship this workflow when the repo can enforce rulesets (public repo, or a
+# private repo on GitHub Team/Enterprise): the check blocks merging only once
+# it is a required status check (rulesets/version-branch.json). On a private
+# repo on the Free plan it is a warning nobody has to heed -- leave it out.
+
+on:
+  pull_request:
+    branches:
+      - version-16
+
+permissions:
+  contents: read
+
+jobs:
+  source-branch:
+    name: Source branch is develop or version-16-hotfix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the PR comes from develop or the hotfix branch in this repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          case "$HEAD_REF" in
+            develop|version-16-hotfix) allowed_branch=1 ;;
+            *) allowed_branch=0 ;;
+          esac
+          if [ "$allowed_branch" != 1 ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Pull requests into version-16 must come from develop or version-16-hotfix in $GITHUB_REPOSITORY (this one is from $HEAD_REPO:$HEAD_REF). Merge your branch into one of those first."
+            exit 1
+          fi

@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to QCS BiostarX QR (`qcs_biostarx_qr`) are documented in this file.
+
+## Versioning
+
+`__version__` in `qcs_biostarx_qr/__init__.py` follows `16.MAJOR.MINOR`: the leading `16` is the Frappe/ERPNext line the app targets. Releases are tagged `v16.MAJOR.MINOR`.
+
+- **Major** (`16.1.x` → `16.2.0`): a significant batch of features or a behaviour change users must be told about; reset MINOR to 0. The first release on this scheme is `16.1.0`.
+- **Minor** (`16.1.0` → `16.1.1` → `16.1.2` …): the default bump for each release — fixes, small additions and patches.
+- The leading `16` changes only when the app is ported to a new Frappe line.
+
+### Release process
+
+Branches: `develop` (ongoing work), `version-16-hotfix` (quick bug fixes against what is released) and `version-16` (released code). All three are updated only by pull request; GitHub rulesets block direct pushes, and PRs into version-16 from any other branch fail the *Branch Policy* check.
+
+1. **Regular release:** work lands on `develop` by PR. On `develop`, bump `__version__` and add the version's section below, then open a PR **from `develop` into `version-16`**.
+2. **Hotfix:** branch off `version-16-hotfix`, PR the fix into it, bump the minor number and add the changelog section there, then open a PR **from `version-16-hotfix` into `version-16`**.
+3. Merging into `version-16` is the release. The *Release* workflow reads `__version__`, and when no release for that version exists it creates the `v16.MAJOR.MINOR` tag on the merge commit and publishes a GitHub Release with that version's section of this file as the notes. There is no manual tagging. It fails, and publishes nothing, if the version is not newer than the latest tag or this file has no matching `## [x.y.z]` section. Pushing a tag by hand still works: `git tag -a v16.1.1 -m v16.1.1 origin/version-16 && git push origin v16.1.1`.
+4. Every push to `version-16` makes the *Sync Branches* workflow open and merge a PR from `version-16` into `version-16-hotfix` and into `develop`, but only into a branch that is missing files `version-16` has. A regular release therefore syncs the hotfix branch only, and a hotfix release syncs both, which is how a hotfix reaches `develop`. If a sync PR is left open (conflict), merge it with a merge commit, not squash.
+5. **Do not merge `version-16` back into `develop` by hand after a regular release.** It adds nothing and starts a ping-pong, since each merge commit leaves the other branch one commit behind.
+
+<!--
+Note for Claude / other agents working in this repo:
+When asked to "bump the version" or "update the changelog":
+1. Find the commits since the last release: `git log -p -- qcs_biostarx_qr/__init__.py` shows the
+   commit that set the current version; summarise `<that sha>..HEAD`.
+2. Commit messages are often vague ("fixes", "Bug fix") — read the diffs, not just the
+   subjects, and describe the user-visible behaviour, mechanism (hook/patch/override/property
+   setter) and reason, citing dated reports or document names the code comments mention.
+3. Default to a minor bump (16.1.0 -> 16.1.1) unless told otherwise; update `__version__` in
+   `qcs_biostarx_qr/__init__.py` and add a new `## [x.y.z] - YYYY-MM-DD` section at the top of the
+   list below, with Added / Changed / Fixed / Removed subsections (omit empty ones).
+4. Make the bump on develop (or version-16-hotfix for a hotfix) and follow the release
+   process above; merging into version-16 tags and releases it automatically, so the
+   version bump and the `## [x.y.z]` section must both be in the PR.
+-->
+
+
+
+## [16.1.0] - 2026-12-14
+
+First release. Lets Salesforce ask for a static visitor QR code for a BioStar X user and have it pushed to BioStar X.
+
+### Added
+
+- **Salesforce API.** `POST /api/method/qcs_biostarx_qr.api.assign_code` takes a BioStar X `user_id` (optional `code_type`, `replace`), generates a code, enrolls it in BioStar X, assigns it to the user and returns `{"status": "success", "token": <code>}`. Callers need the new **BioStarX QR API** role (created on install and migrate). Errors map to 400 (invalid), 404 (user not in BioStar X), 503 ("please try again later" when BioStar X does not respond) and 502 (BioStar X rejected the request). The endpoint is rate limited.
+- **ASCII and Numeric codes.** ASCII codes are enrolled as a QR/Barcode card (up to 32 characters); Numeric codes as a CSN card. Both are attached to the user's card list, keeping the cards the user already has. Codes come from `secrets`, honour a configurable prefix, length and character set, and are checked for uniqueness in the log and in BioStar X.
+- **Idempotent retries and replacement.** A repeated call returns the user's existing active code of that type; `replace` issues a new one and detaches the old card.
+- **BioStarX QR Settings** (single DocType) for the BioStar X private cloud: server URL (HTTPS only), login, SSL verification, timeout, default code type (ASCII), prefix, lengths and character set, plus a *Test Connection* button.
+- **BioStarX QR Log** records every generated code with user, type, status (Active, Replaced, Failed), BioStar card id and error. Named from the series `BXQ.YY.MM.DD.#####`.
+- **QCS BiostarX QR workspace** with a QR-code icon, sidebar and an Apps-screen logo.
+- Unit tests for the client, service and API with BioStar X mocked.
+
+### Notes
+
+- The BioStar X calls follow Suprema's published BioStar X API collection but have not been exercised against a live instance yet.
+

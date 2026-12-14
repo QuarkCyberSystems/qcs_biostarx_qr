@@ -1,0 +1,47 @@
+{
+ "charts": [],
+ "content": "[{\"id\":\"bxqr_h1\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>BioStar X QR</b></span>\",\"col\":12}},{\"id\":\"bxqr_s1\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"BioStarX QR Settings\",\"col\":4}},{\"id\":\"bxqr_s2\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"BioStarX QR Log\",\"col\":4}}]",
+ "creation": "2026-12-14 15:50:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "qr-code",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "QCS BiostarX QR",
+ "links": [],
+ "modified": "2026-12-14 15:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "QCS BiostarX QR",
+ "name": "QCS BiostarX QR",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "restrict_to_domain": "",
+ "roles": [],
+ "sequence_id": 30,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "BioStarX QR Settings",
+   "link_to": "BioStarX QR Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "BioStarX QR Log",
+   "link_to": "BioStarX QR Log",
+   "stats_filter": "[]",
+   "type": "DocType"
+  }
+ ],
+ "standard": 1,
+ "title": "QCS BiostarX QR",
+ "type": "Workspace"
+}

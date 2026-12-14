@@ -31,3 +31,24 @@ Pre-commit is configured to use the following tools for checking and formatting 
 ### License
 
 mit
+
+### Salesforce API
+
+Configure the BioStar X private cloud in **BioStarX QR Settings** (use *Test Connection*), then create an API user
+with the **BioStarX QR API** role and generate its API key/secret.
+
+```
+POST /api/method/qcs_biostarx_qr.api.assign_code
+Authorization: token <api_key>:<api_secret>
+
+{"user_id": "1001", "code_type": "ASCII", "replace": 0}
+```
+
+- `user_id` is the BioStar X user ID. `code_type` is optional (`ASCII` or `Numeric`, default from settings).
+  ASCII codes are enrolled as a QR/Barcode credential, Numeric codes as a CSN card.
+- Success (200): `{"status": "success", "user_id": "1001", "token": "<code>", "code_type": "ASCII", "created": true}`.
+  Repeating the call returns the same code (`created: false`) unless `replace` is 1.
+- 400 invalid request, 404 user not found in BioStar X, 503 BioStar X not reachable ("please try again later"),
+  502 BioStar X rejected the request.
+
+Every generated code is recorded in **BioStarX QR Log**.

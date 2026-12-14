@@ -9,6 +9,8 @@ app_license = "mit"
 # ------------------
 
 # required_apps = []
+app_logo_url = "/assets/qcs_biostarx_qr/images/qr-code.svg"
+
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
@@ -279,3 +281,16 @@ app_license = "mit"
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+# Roles
+# -----
+after_install = "qcs_biostarx_qr.install.ensure_role"
+after_migrate = "qcs_biostarx_qr.install.ensure_role"
+
+add_to_apps_screen = [
+	{
+		"name": "qcs_biostarx_qr",
+		"logo": "/assets/qcs_biostarx_qr/images/qr-code.svg",
+		"title": "BioStar X QR",
+		"route": "/app/qcs-biostarx-qr",
+	}
+]

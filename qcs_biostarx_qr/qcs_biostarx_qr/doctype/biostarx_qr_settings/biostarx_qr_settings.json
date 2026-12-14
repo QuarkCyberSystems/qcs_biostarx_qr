@@ -1,0 +1,138 @@
+{
+ "docstatus": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "modified": "2026-12-14 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "QCS BiostarX QR",
+ "owner": "Administrator",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "actions": [],
+ "links": [],
+ "name": "BioStarX QR Settings",
+ "issingle": 1,
+ "creation": "2026-12-14 09:00:00.000000",
+ "description": "Connection and QR code generation settings for the BioStar X private cloud instance.",
+ "field_order": [
+  "enabled",
+  "connection_section",
+  "server_url",
+  "login_id",
+  "password",
+  "column_break_conn",
+  "verify_ssl",
+  "timeout",
+  "code_section",
+  "default_code_type",
+  "code_prefix",
+  "column_break_code",
+  "ascii_length",
+  "ascii_charset",
+  "numeric_length"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "label": "Enabled",
+   "fieldtype": "Check",
+   "default": "1"
+  },
+  {
+   "fieldname": "connection_section",
+   "label": "BioStar X Connection",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "server_url",
+   "label": "Server URL",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "description": "Base URL of the BioStar X private cloud, e.g. https://biostar.example.com:4433 (no trailing /api)."
+  },
+  {
+   "fieldname": "login_id",
+   "label": "Login ID",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "password",
+   "label": "Password",
+   "fieldtype": "Password",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_conn",
+   "label": "",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "verify_ssl",
+   "label": "Verify SSL Certificate",
+   "fieldtype": "Check",
+   "default": "1"
+  },
+  {
+   "fieldname": "timeout",
+   "label": "Request Timeout (seconds)",
+   "fieldtype": "Int",
+   "default": "15"
+  },
+  {
+   "fieldname": "code_section",
+   "label": "Code Generation",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "default_code_type",
+   "label": "Default Code Type",
+   "fieldtype": "Select",
+   "options": "ASCII\nNumeric",
+   "default": "ASCII",
+   "reqd": 1,
+   "description": "ASCII codes are stored as a QR/Barcode credential. Numeric codes are stored as a CSN card."
+  },
+  {
+   "fieldname": "code_prefix",
+   "label": "Code Prefix",
+   "fieldtype": "Data",
+   "description": "Optional fixed prefix added to generated codes. Must be digits when the code type is Numeric."
+  },
+  {
+   "fieldname": "column_break_code",
+   "label": "",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ascii_length",
+   "label": "ASCII Code Length",
+   "fieldtype": "Int",
+   "default": "12",
+   "description": "Total length including prefix. BioStar X allows at most 32 characters."
+  },
+  {
+   "fieldname": "ascii_charset",
+   "label": "ASCII Character Set",
+   "fieldtype": "Data",
+   "default": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+   "description": "Characters codes are drawn from. Ambiguous characters (0/O, 1/I) are left out by default."
+  },
+  {
+   "fieldname": "numeric_length",
+   "label": "Numeric Code Length",
+   "fieldtype": "Int",
+   "default": "10",
+   "description": "Total length including prefix. Between 6 and 19 digits."
+  }
+ ],
+ "permissions": [
+  {
+   "create": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ]
+}

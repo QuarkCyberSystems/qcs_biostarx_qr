@@ -38,6 +38,14 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.1] - 2026-12-15
+
+### Added
+- **QR code PNG in the `assign_code` response.** A successful call now returns `qr_image` (`content_type`, `base64` and `data_uri` of a PNG that encodes the token), so Salesforce can show or share the image without rendering it. Generated in memory with `segno` (new dependency, `biostarx/qrimage.py`). Send `include_image=0` to leave it out.
+
+### Fixed
+- **Unconfigured BioStar X is no longer reported as a BioStar X failure.** When BioStarX QR Settings is disabled or incomplete, `assign_code` returns HTTP 503 with status `not_configured` (new `BioStarXNotConfigured` error) instead of the generic 502.
+
 ## [16.1.0] - 2026-12-14
 
 First release. Lets Salesforce ask for a static visitor QR code for a BioStar X user and have it pushed to BioStar X.

@@ -1,10 +1,16 @@
+import base64
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from qcs_biostarx_qr.api import assign_code
-from qcs_biostarx_qr.biostarx.client import BioStarXError, BioStarXUnavailable, BioStarXUserNotFound
+from qcs_biostarx_qr.biostarx.client import (
+	BioStarXError,
+	BioStarXNotConfigured,
+	BioStarXUnavailable,
+	BioStarXUserNotFound,
+)
 from qcs_biostarx_qr.biostarx.service import InvalidRequest
 
 SERVICE = "qcs_biostarx_qr.api._assign_code"
@@ -26,11 +32,30 @@ class TestAssignCodeAPI(IntegrationTestCase):
 		self.assertEqual(payload["token"], "ABC123")
 		self.assertIn(status, (None, 200))
 
+	def test_success_includes_png_image(self):
+		with patch(
+			SERVICE, return_value={"user_id": "1", "code": "ABC123", "code_type": "ASCII", "created": True}
+		):
+			payload, _ = self.call(user_id="1")
+		image = payload["qr_image"]
+		self.assertEqual(image["content_type"], "image/png")
+		self.assertTrue(image["data_uri"].startswith("data:image/png;base64,"))
+		self.assertEqual(base64.b64decode(image["base64"])[:8], b"\x89PNG\r\n\x1a\n")
+
+	def test_image_can_be_disabled(self):
+		with patch(
+			SERVICE, return_value={"user_id": "1", "code": "123456", "code_type": "Numeric", "created": True}
+		):
+			payload, _ = self.call(user_id="1", include_image=0)
+		self.assertNotIn("qr_image", payload)
+		self.assertEqual(payload["token"], "123456")
+
 	def test_error_mapping(self):
 		cases = [
 			(InvalidRequest("bad"), 400),
 			(BioStarXUserNotFound("x"), 404),
 			(BioStarXUnavailable("down"), 503),
+			(BioStarXNotConfigured("off"), 503),
 			(BioStarXError("rejected"), 502),
 		]
 		for exc, expected in cases:
@@ -38,6 +63,12 @@ class TestAssignCodeAPI(IntegrationTestCase):
 				payload, status = self.call(user_id="1")
 				self.assertEqual(status, expected)
 				self.assertNotEqual(payload["status"], "success")
+
+	def test_not_configured_message(self):
+		with patch(SERVICE, side_effect=BioStarXNotConfigured("off")):
+			payload, status = self.call(user_id="1")
+		self.assertEqual(status, 503)
+		self.assertEqual(payload["status"], "not_configured")
 
 	def test_unavailable_message(self):
 		with patch(SERVICE, side_effect=BioStarXUnavailable("down")):

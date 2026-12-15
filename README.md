@@ -12,11 +12,11 @@ QR Code Generator for BioStar X by Quark Cyber Systems. Receives an API call fro
 - **Salesforce API** — `POST /api/method/qcs_biostarx_qr.api.assign_code` generates a static visitor QR code for a BioStar X user, enrolls it and returns it as `token`. Requires the **BioStarX QR API** role and a Frappe API key/secret (`Authorization: token key:secret`).
 - **Two code types** — ASCII (default) is enrolled as a QR/Barcode card, Numeric as a CSN card. The default, prefix, length and character set are configurable.
 - **Safe retries** — repeating a call returns the same code; `replace=1` issues a new one and detaches the old card.
-- **Clear failures** — 503 "please try again later" when BioStar X does not respond, 404 for an unknown user, 400 for invalid input, 502 when BioStar X rejects the request.
+- **Clear failures** — 503 "please try again later" when BioStar X does not respond (503 `not_configured` when the settings are disabled or incomplete), 404 for an unknown user, 400 for invalid input, 502 when BioStar X rejects the request.
 - **Audit log** of every generated code.
 
 Request: `{"user_id": "1001", "code_type": "ASCII", "replace": 0}` (`code_type` and `replace` optional).
-Success: `{"status": "success", "user_id": "1001", "token": "<code>", "code_type": "ASCII", "created": true}`.
+Success: `{"status": "success", "user_id": "1001", "token": "<code>", "code_type": "ASCII", "created": true, "qr_image": {"content_type": "image/png", "base64": "<png>", "data_uri": "data:image/png;base64,<png>"}}`. The PNG is generated with [segno](https://pypi.org/project/segno/) and encodes the token; pass `include_image=0` to leave it out.
 
 ## DocTypes
 

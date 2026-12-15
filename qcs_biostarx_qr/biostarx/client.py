@@ -42,6 +42,10 @@ class BioStarXUserNotFound(BioStarXError):
 	pass
 
 
+class BioStarXNotConfigured(BioStarXError):
+	"""BioStarX QR Settings is disabled or incomplete. Needs an administrator, not a retry."""
+
+
 class BioStarXClient:
 	def __init__(self, base_url, login_id, password, verify_ssl=True, timeout=15):
 		self.base_url = base_url.rstrip("/")
@@ -55,9 +59,9 @@ class BioStarXClient:
 	def from_settings(cls):
 		settings = frappe.get_cached_doc("BioStarX QR Settings")
 		if not settings.enabled:
-			raise BioStarXError("BioStar X integration is disabled in BioStarX QR Settings.")
+			raise BioStarXNotConfigured("BioStar X integration is disabled in BioStarX QR Settings.")
 		if not (settings.server_url and settings.login_id):
-			raise BioStarXError("BioStarX QR Settings is not configured.")
+			raise BioStarXNotConfigured("BioStarX QR Settings is not configured.")
 		return cls(
 			settings.server_url,
 			settings.login_id,

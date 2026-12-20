@@ -9,8 +9,12 @@ CONTENT_TYPE = "image/png"
 
 
 def render_png(code, scale=8, border=2, error="M"):
-	"""Return the PNG bytes of a QR code that encodes the given code."""
-	qr = segno.make(str(code), error=error)
+	"""Return the PNG bytes of a QR code that encodes the given code.
+
+	Always a full-size QR code: segno.make() picks Micro QR for short data, which phone cameras and
+	most access-control readers cannot scan.
+	"""
+	qr = segno.make_qr(str(code), error=error)
 	buffer = io.BytesIO()
 	qr.save(buffer, kind="png", scale=scale, border=border)
 	return buffer.getvalue()

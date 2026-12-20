@@ -1,4 +1,5 @@
-from unittest.mock import MagicMock
+from contextlib import contextmanager
+from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -43,6 +44,40 @@ class TestBioStarXQR(IntegrationTestCase):
 		numeric = generate_code("Numeric", settings)
 		self.assertEqual(len(numeric), 10)
 		self.assertTrue(numeric.isdigit() and numeric[0] != "0")
+
+	def test_numeric_ignores_non_numeric_prefix(self):
+		settings = frappe.get_doc("BioStarX QR Settings")
+		settings.code_prefix = "VIS"
+		numeric = generate_code("Numeric", settings)
+		self.assertTrue(numeric.isdigit() and numeric[0] != "0")
+		self.assertEqual(len(numeric), 10)
+		settings.code_prefix = "77"
+		self.assertTrue(generate_code("Numeric", settings).startswith("77"))
+
+	def test_active_row_has_no_error(self):
+		result = assign_code("1001", client=make_client())
+		row = frappe.db.get_value(
+			"BioStarX QR Log", {"code": result["code"]}, ["status", "error"], as_dict=True
+		)
+		self.assertEqual(row.status, "Active")
+		self.assertFalse(row.error)
+
+	def test_commits_inside_the_lock(self):
+		events = []
+
+		@contextmanager
+		def fake_lock(*args, **kwargs):
+			events.append("acquire")
+			yield
+			events.append("release")
+
+		with (
+			patch("qcs_biostarx_qr.biostarx.service.filelock", fake_lock),
+			patch.object(frappe.db, "commit", side_effect=lambda: events.append("commit")),
+		):
+			assign_code("1001", client=make_client())
+		self.assertEqual(events[:2], ["acquire", "commit"])
+		self.assertEqual(events[-2:], ["commit", "release"])
 
 	def test_prefix_is_applied(self):
 		settings = frappe.get_doc("BioStarX QR Settings")

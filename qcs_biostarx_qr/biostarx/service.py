@@ -50,6 +50,10 @@ def assign_code(user_id, code_type=None, replace=False, client=None):
 	client = client or BioStarXClient.from_settings()
 
 	with filelock(f"bxqr_user_{user_id}", timeout=30):
+		# Under REPEATABLE READ this request's snapshot predates the lock, so it would not see a code
+		# that a parallel request committed while we waited. Start a fresh snapshot here, and commit
+		# before the lock is released (below), so requests for the same user are fully serialised.
+		frappe.db.commit()  # nosemgrep
 		user = client.get_user(user_id)  # also proves the user exists
 		assigned = {str(c.get("id")) for c in (user.get("cards") or []) if c.get("id")}
 
@@ -67,12 +71,15 @@ def assign_code(user_id, code_type=None, replace=False, client=None):
 			log.status = "Failed"
 			log.error = str(e)[:500]
 			log.save(ignore_permissions=True)
+			frappe.db.commit()  # nosemgrep
 			raise
 
 		log.status = "Active"
+		log.error = None
 		log.save(ignore_permissions=True)
 		if existing:
 			frappe.db.set_value(LOG, existing.name, "status", "Replaced")
+		frappe.db.commit()  # nosemgrep
 		return _result(user_id, log.code, code_type, created=True)
 
 

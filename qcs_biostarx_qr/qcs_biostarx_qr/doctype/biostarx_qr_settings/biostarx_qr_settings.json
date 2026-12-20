@@ -98,7 +98,7 @@
    "fieldname": "code_prefix",
    "label": "Code Prefix",
    "fieldtype": "Data",
-   "description": "Optional fixed prefix added to generated codes. Must be digits when the code type is Numeric."
+   "description": "Optional fixed prefix added to generated codes. Numeric codes use it only when it is all digits; it must be digits when the default code type is Numeric."
   },
   {
    "fieldname": "column_break_code",

@@ -42,6 +42,14 @@ class TestAssignCodeAPI(IntegrationTestCase):
 		self.assertTrue(image["data_uri"].startswith("data:image/png;base64,"))
 		self.assertEqual(base64.b64decode(image["base64"])[:8], b"\x89PNG\r\n\x1a\n")
 
+	def test_image_is_full_size_qr_not_micro_qr(self):
+		from qcs_biostarx_qr.biostarx.qrimage import render_png
+
+		png = render_png("ABC123")
+		width = int.from_bytes(png[16:20], "big")
+		# Smallest full QR code is 21 modules; with border 2 and scale 8 that is 200 px. Micro QR is smaller.
+		self.assertGreaterEqual(width, (21 + 2 * 2) * 8)
+
 	def test_image_can_be_disabled(self):
 		with patch(
 			SERVICE, return_value={"user_id": "1", "code": "123456", "code_type": "Numeric", "created": True}

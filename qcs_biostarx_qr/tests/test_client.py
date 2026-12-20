@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 from qcs_biostarx_qr.biostarx.client import (
 	BioStarXClient,
 	BioStarXError,
+	BioStarXLoginFailed,
 	BioStarXUnavailable,
 	BioStarXUserNotFound,
 )
@@ -55,6 +56,17 @@ class TestBioStarXClient(IntegrationTestCase):
 		with patch(SEND, side_effect=responses) as send:
 			self.assertEqual(self.client.get_user("1")["user_id"], "1")
 		self.assertEqual(send.call_count, 3)
+
+	def test_rejected_login_is_not_reported_as_unknown_user(self):
+		self.client._session_id = None
+		with (
+			patch(
+				SEND, return_value=resp({"Response": {"code": "1", "message": "bad password"}}, status=401)
+			),
+			patch("qcs_biostarx_qr.biostarx.client.frappe.cache.get_value", return_value=None),
+			self.assertRaises(BioStarXLoginFailed),
+		):
+			self.client.get_user("1")
 
 	def test_unknown_user(self):
 		with (

@@ -38,6 +38,18 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.2] - 2026-12-20
+
+### Fixed
+- **No more duplicate codes when the same user is requested in parallel.** Simultaneous calls for one user (a Salesforce retry after a timeout, say) each issued a new code, enrolled another card and left several `Active` log rows, because the per-user lock was released before the request's database transaction was committed and the waiting request read from a snapshot taken before the lock. `assign_code` (`biostarx/service.py`) now commits on entering the lock and before leaving it, on both the success and the failure path. Six parallel requests against a live BioStar X now yield one code and one card.
+- **A rejected BioStar X login is no longer reported as an unknown user.** With a wrong password, or a server URL that is not BioStar X, `assign_code` answered 404 "User not found in BioStar X." because `get_user` treated every BioStar X error as a missing user. Login failures now raise the new `BioStarXLoginFailed` (`biostarx/client.py`) and return 502.
+- **The QR image is a standard QR code.** `segno.make()` produced a Micro QR for short codes, which phone cameras and most readers cannot scan. `biostarx/qrimage.py` now uses `segno.make_qr()`.
+- **Numeric codes no longer pick up a letter prefix.** With ASCII as the default type and a prefix such as `QCS`, a Numeric request generated `QCS1802997`, which BioStar X rejected as a CSN card ("Invalid Card ID", HTTP 502). Numeric codes now use the Code Prefix only when it is all digits (`biostarx/codegen.py`, field description updated).
+- **Active log rows no longer show the error "Not completed"** left over from reserving the code.
+
+### Notes
+- Verified end to end against a live BioStar X instance: authentication and roles, input validation, code generation, card types, Settings validation, retries and replacement, concurrency, session re-login and the error mapping.
+
 ## [16.1.1] - 2026-12-15
 
 ### Added

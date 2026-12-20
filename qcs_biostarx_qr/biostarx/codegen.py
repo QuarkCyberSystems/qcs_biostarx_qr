@@ -11,6 +11,10 @@ def generate_code(code_type, settings):
 	"""Return a random code of the given type, honouring prefix and length from settings."""
 	prefix = settings.code_prefix or ""
 	if code_type == CODE_NUMERIC:
+		# A Numeric code is enrolled as a CSN card, which BioStar X rejects unless it is all digits, so
+		# a non-numeric prefix (allowed when the default type is ASCII) only applies to ASCII codes.
+		if not prefix.isdigit():
+			prefix = ""
 		length = settings.numeric_length
 		remaining = length - len(prefix)
 		# First random digit is never 0 so the value survives numeric parsing on the device side.

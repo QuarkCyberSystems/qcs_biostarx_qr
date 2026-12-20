@@ -42,6 +42,10 @@ class BioStarXUserNotFound(BioStarXError):
 	pass
 
 
+class BioStarXLoginFailed(BioStarXError):
+	"""BioStar X refused the login (wrong credentials or not a BioStar X server)."""
+
+
 class BioStarXNotConfigured(BioStarXError):
 	"""BioStarX QR Settings is disabled or incomplete. Needs an administrator, not a retry."""
 
@@ -82,7 +86,7 @@ class BioStarXClient:
 		session_id = response.headers.get(SESSION_HEADER)
 		body = self._parse(response)
 		if not session_id:
-			raise BioStarXError(
+			raise BioStarXLoginFailed(
 				"BioStar X login did not return a session id.", self._code(body), response.status_code
 			)
 		self._session_id = session_id
@@ -161,7 +165,7 @@ class BioStarXClient:
 		try:
 			body = self.request("GET", f"/api/users/{user_id}")
 		except BioStarXError as e:
-			if isinstance(e, BioStarXUnavailable | BioStarXUserNotFound):
+			if isinstance(e, BioStarXUnavailable | BioStarXUserNotFound | BioStarXLoginFailed):
 				raise
 			# BioStar X reports an unknown user id as a non-zero Response.code, not a 404.
 			raise BioStarXUserNotFound(str(e), e.code, e.http_status) from e

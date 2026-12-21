@@ -38,6 +38,12 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.3] - 2026-12-21
+
+### Added
+- **All-in-one Docker image.** `docker/` builds one image holding Frappe, this app, MariaDB, Redis, nginx and the workers under supervisord. The first start creates the database and the site, installs the app, creates the Salesforce API user with the BioStarX QR API role and writes its key and secret to `/data/secrets/credentials.txt`; optional `BIOSTAR_*` settings fill in BioStarX QR Settings. A later start with a new image version takes a backup and migrates. `docker/INSTALL.md` is the client install guide.
+- **Publish image workflow.** `.github/workflows/publish.yml` (run by hand on `version-16`) builds the image for a released version, starts it, checks the API answers, and pushes it to the QCS registry. Published tags are immutable.
+
 ## [16.1.2] - 2026-12-20
 
 ### Fixed

@@ -1,0 +1,111 @@
+name: Publish image
+
+# Builds the all-in-one Docker image (Frappe, this app, MariaDB, Redis) for a released version and
+# pushes it to our Harbor registry. Run by hand: Actions > Publish image > Run workflow, on version-16.
+#
+# Needs the repository variables REGISTRY, REGISTRY_PATH and REGISTRY_USER and the secret
+# REGISTRY_PASSWORD (a push-only robot account). It runs only by hand, so a pull request from a fork
+# can never reach the secret, and it refuses any branch other than version-16.
+#
+# Before pushing it starts the image, creates a site and calls the API once. The release tag
+# (vX.Y.Z) must already exist: merge the release PR into version-16 first.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish, for example 16.1.2 (default: __version__ on version-16)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, test and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      REGISTRY: ${{ vars.REGISTRY }}
+      REGISTRY_PATH: ${{ vars.REGISTRY_PATH }}
+      REGISTRY_USER: ${{ vars.REGISTRY_USER }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - name: The registry is set and this is version-16
+        run: |
+          for name in REGISTRY REGISTRY_PATH REGISTRY_USER REGISTRY_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set in the repository settings."; exit 1; }
+          done
+          [ "$GITHUB_REF_NAME" = version-16 ] || { echo "::error::Run this on version-16, not $GITHUB_REF_NAME."; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Name the version
+        run: |
+          version="$INPUT_VERSION"
+          [ -n "$version" ] || version="$(sed -nE 's/^__version__ = "([^"]+)".*/\1/p' qcs_biostarx_qr/__init__.py)"
+          git rev-parse -q --verify "refs/tags/v$version" >/dev/null \
+            || { echo "::error::The release tag v$version does not exist. Merge the release PR into version-16 first."; exit 1; }
+          git merge-base --is-ancestor "v$version" HEAD \
+            || { echo "::error::v$version is not on version-16."; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "IMAGE=$REGISTRY/$(echo "$REGISTRY_PATH" | tr '[:upper:]' '[:lower:]')/qcs-biostarx-qr" >> "$GITHUB_ENV"
+
+      - name: Sign in to the registry
+        run: echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
+
+      - name: Stop if the tag is already published
+        run: |
+          if docker manifest inspect "$IMAGE:$VERSION" >/dev/null 2>&1; then
+            echo "::error::$IMAGE:$VERSION already exists. Tags are immutable: release a new version instead."
+            exit 1
+          fi
+
+      - name: Build the image
+        run: |
+          docker build docker \
+            --build-arg APP_REF="v$VERSION" \
+            --build-arg IMAGE_VERSION="$VERSION" \
+            --tag "$IMAGE:$VERSION"
+
+      - name: Smoke test
+        # Starts the image, lets it create a site, then calls the API with the generated key.
+        # BioStar X is not configured here, so the expected answer is 503 not_configured.
+        run: |
+          docker run -d --name smoke -e SITE_NAME=smoke.example.test -p 18080:8080 "$IMAGE:$VERSION"
+          ok=0
+          for _ in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:18080/api/method/ping | grep -q pong; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != 1 ]; then docker logs smoke | tail -80; echo "::error::The site did not come up in 10 minutes."; exit 1; fi
+          key="$(docker exec smoke sed -n 's/^api_key: //p' /data/secrets/credentials.txt)"
+          secret="$(docker exec smoke sed -n 's/^api_secret: //p' /data/secrets/credentials.txt)"
+          echo "::add-mask::$secret"
+          code="$(curl -s -o /tmp/answer.json -w '%{http_code}' -X POST \
+            -H "Authorization: token $key:$secret" -H 'Content-Type: application/json' \
+            -d '{"user_id":"1"}' http://127.0.0.1:18080/api/method/qcs_biostarx_qr.api.assign_code)"
+          cat /tmp/answer.json; echo
+          [ "$code" = 503 ] && grep -q not_configured /tmp/answer.json \
+            || { docker logs smoke | tail -80; echo "::error::Expected 503 not_configured, got $code."; exit 1; }
+          # A restart keeps the data and must not create the site again.
+          docker restart smoke
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:18080/api/method/ping | grep -q pong && exit 0
+            sleep 5
+          done
+          docker logs smoke | tail -80; echo "::error::The container did not come back after a restart."; exit 1
+
+      - name: Push
+        run: |
+          docker push "$IMAGE:$VERSION"
+          digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$VERSION")"
+          echo "Published $IMAGE:$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Digest: $digest" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -38,6 +38,13 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.4] - 2026-12-21
+
+### Fixed
+- **Docker image: the site did not come up in the first test of 16.1.3 (Redis on port 11000 refused connections).** MariaDB and Redis were started with the bench folder as their working directory, which the `mysql` and `redis` users cannot enter. They now start in `/` (`docker/supervisord.conf`).
+- **Docker image: nginx could not open its logs.** nginx runs as `frappe` and cannot reopen `/dev/stdout`, so its logs now go to `/data/logs`. The bench `logs` folder is now the data volume's, and the entrypoint's umask is 0022.
+- **Publish image:** when the smoke test fails, the workflow prints the start-up lines and errors, not just the last log lines.
+
 ## [16.1.3] - 2026-12-21
 
 ### Added

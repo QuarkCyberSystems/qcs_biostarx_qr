@@ -2,7 +2,7 @@
 # First start: create the database and the site, install the app, create the Salesforce API user.
 # Later starts: back up and migrate when the image version changed. Then run everything under supervisord.
 set -euo pipefail
-umask 0027
+umask 0022
 
 : "${SITE_NAME:?SITE_NAME is required: the host name Salesforce calls, for example biostarx-qr.example.com}"
 BENCH=/home/frappe/frappe-bench
@@ -26,7 +26,14 @@ fi
 chown -R frappe:root $DATA/sites
 ln -sfn $BENCH/assets $DATA/sites/assets
 ls -1 $BENCH/apps > $DATA/sites/apps.txt
-ln -sfn $DATA/logs $BENCH/logs
+rm -rf $BENCH/logs && ln -s $DATA/logs $BENCH/logs
+
+# nginx runs as frappe and cannot reopen /dev/stdout (a pipe owned by root), so its logs go to files.
+rm -f /var/log/nginx/access.log /var/log/nginx/error.log
+touch $DATA/logs/nginx-access.log $DATA/logs/nginx-error.log
+chown frappe:root $DATA/logs/nginx-access.log $DATA/logs/nginx-error.log
+ln -s $DATA/logs/nginx-access.log /var/log/nginx/access.log
+ln -s $DATA/logs/nginx-error.log /var/log/nginx/error.log
 
 python3 - <<'PY'
 import json

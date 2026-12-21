@@ -85,7 +85,7 @@ jobs:
             if curl -fsS http://127.0.0.1:18080/api/method/ping | grep -q pong; then ok=1; break; fi
             sleep 5
           done
-          if [ "$ok" != 1 ]; then docker logs smoke | tail -80; echo "::error::The site did not come up in 10 minutes."; exit 1; fi
+          if [ "$ok" != 1 ]; then docker logs smoke > /tmp/smoke.log 2>&1; grep -nE "qcs-biostarx-qr\]|spawn|exited|FATAL|gave up|Error|error" /tmp/smoke.log | head -60; tail -40 /tmp/smoke.log; echo "::error::The site did not come up in 10 minutes."; exit 1; fi
           key="$(docker exec smoke sed -n 's/^api_key: //p' /data/secrets/credentials.txt)"
           secret="$(docker exec smoke sed -n 's/^api_secret: //p' /data/secrets/credentials.txt)"
           echo "::add-mask::$secret"

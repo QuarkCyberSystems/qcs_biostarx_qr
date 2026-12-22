@@ -36,6 +36,22 @@ The file stays on the data volume; delete it from there if you prefer (`rm /data
 inside the container). If you set `ADMIN_PASSWORD` or `BIOSTAR_PASSWORD` in `.env`, empty them now: they are only
 read on the first start.
 
+## Limit what the internet can reach
+
+Salesforce needs one address. Let the proxy pass only that from the internet, and serve the login and admin pages
+on your internal network or VPN only. In nginx, for example, for the public site:
+
+```nginx
+location = /api/method/qcs_biostarx_qr.api.assign_code {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+}
+location / { return 404; }
+```
+
+What a vulnerability scan of the image reports, and why, is in [SECURITY.md](SECURITY.md).
+
 ## Configure BioStar X
 
 If you did not set `BIOSTAR_URL` in `.env`, open `https://<site name>/app/biostarx-qr-settings`, log in as

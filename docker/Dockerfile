@@ -11,6 +11,8 @@ ARG FRAPPE_BRANCH=version-16
 ARG APP_URL=https://github.com/QuarkCyberSystems/qcs_biostarx_qr
 ARG APP_REF
 
+COPY --chmod=755 prune-node.sh /opt/prune-node.sh
+
 USER frappe
 RUN test -n "${APP_REF}" || { echo "APP_REF (a tag such as v16.1.5) is required"; exit 1; } \
 	&& printf '[{"url":"%s","branch":"%s"}]' "${APP_URL}" "${APP_REF}" > /tmp/apps.json \
@@ -21,6 +23,7 @@ RUN test -n "${APP_REF}" || { echo "APP_REF (a tag such as v16.1.5) is required"
 		--no-procfile --no-backups --skip-redis-config-generation \
 		/home/frappe/frappe-bench \
 	&& cd /home/frappe/frappe-bench \
+	&& /opt/prune-node.sh \
 	&& echo "{}" > sites/common_site_config.json \
 	&& find apps -mindepth 1 -path "*/.git" | xargs rm -fr \
 	&& chmod -R g=u /home/frappe/frappe-bench
@@ -35,6 +38,12 @@ RUN apt-get update \
 		mariadb-server redis-server supervisor procps \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& rm -rf /var/lib/mysql
+
+# Only node itself is needed at run time: remove npm, yarn and corepack.
+RUN cd /home/frappe/.nvm/versions/node/* \
+	&& rm -rf lib/node_modules \
+	&& find bin -type l -delete \
+	&& node --version
 
 COPY --from=builder --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench
 

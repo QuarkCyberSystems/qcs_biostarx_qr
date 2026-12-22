@@ -38,6 +38,13 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.8] - 2026-12-22
+
+### Fixed
+- **Docker image: live updates on the admin pages were refused (403) behind an HTTPS proxy.** nginx ignored the proxy's `X-Forwarded-Proto` header and took the site for plain HTTP, which did not match the browser's `https` address. The image now trusts that header by default (`TRUST_UPSTREAM_FORWARDED_PROTO=on` in `docker/Dockerfile`). The API was not affected.
+- **Publish image:** the smoke test makes the live-update connection as behind an HTTPS proxy too.
+- **Docker install guide:** the headers the proxy must send.
+
 ## [16.1.7] - 2026-12-22
 
 ### Fixed

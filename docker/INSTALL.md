@@ -11,6 +11,8 @@ One container holds everything: the app, the database and the workers. All data 
   the server itself (`127.0.0.1`). If the proxy is another machine, set `HTTP_BIND_ADDRESS` in `.env` to this
   server's private IP address. Keep the port closed to the internet: it serves plain HTTP, and Docker opens
   published ports past host firewalls such as `ufw`.
+- The proxy must keep the `Host` header and send `X-Forwarded-Proto: https`. For the admin pages it must also allow
+  WebSocket connections on `/socket.io`.
 - This server can reach BioStar X over HTTPS (port 8443 by default), and `cr.quarkcs.com` to pull the image
   (skip this for an offline install, below).
 

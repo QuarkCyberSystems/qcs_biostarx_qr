@@ -38,6 +38,19 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.5] - 2026-12-22
+
+### Added
+- **Docker image: `TIME_ZONE` setting** (default `Asia/Dubai`), applied on the first start. The skipped setup wizard left it unset, so the site used Indian time. An unknown name stops the start before anything is created.
+- **Docker install guide:** the commands to restore a backup, the order of steps for a rollback, and what happens to codes issued after the backup (`docker/INSTALL.md`).
+
+### Changed
+- **Docker: port 8080 now answers only on the server itself.** `HTTP_BIND_ADDRESS` in `.env` (default `127.0.0.1`) sets the address; when the reverse proxy is another machine, set it to the server's private IP address. Docker opens published ports past host firewalls such as `ufw`, so listening on every interface could expose plain HTTP.
+
+### Fixed
+- **Docker image: the scheduler was off after a fresh install,** so background jobs such as log clean-up never ran. The first start now turns it on (`docker/first_boot.py`).
+- **The client files named image versions that were never published.** `docker/.env.example` now carries the released version, and the *Publish image* workflow refuses to build when it does not match. The workflow also checks the scheduler and time zone.
+
 ## [16.1.4] - 2026-12-21
 
 ### Fixed

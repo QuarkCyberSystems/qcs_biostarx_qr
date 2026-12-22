@@ -38,6 +38,12 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.7] - 2026-12-22
+
+### Fixed
+- **Docker image: live updates on the admin pages failed when the container could not reach the site's public address** ("Unauthorized: fetch failed"). The live-update server checked the login at that address; it now calls the site inside the container (`webserver_host` in `docker/entrypoint.sh`). An upgrade applies this too. The API was not affected.
+- **Publish image:** the smoke test makes a signed-in live-update connection.
+
 ## [16.1.6] - 2026-12-22
 
 ### Added

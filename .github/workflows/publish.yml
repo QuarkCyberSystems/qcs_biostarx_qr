@@ -109,6 +109,14 @@ jobs:
             /assets/frappe/node_modules/photoswipe/src/photoswipe.css /assets/frappe/node_modules/html5-qrcode/html5-qrcode.min.js; do
             curl -fsS -o /dev/null "http://127.0.0.1:18080$path" || { docker logs smoke | tail -40; echo "::error::$path does not load."; exit 1; }
           done
+          # A signed-in live-update connection: socketio must reach the site from inside the container.
+          socket() { curl -fsS -m 30 -H 'Host: smoke.example.test' -H 'Origin: http://smoke.example.test' -H "Authorization: token $key:$secret" "$@"; }
+          url='http://127.0.0.1:18080/socket.io/?EIO=4&transport=polling'
+          sid="$(socket "$url" | sed -E 's/.*"sid":"([^"]+)".*/\1/')"
+          socket -o /dev/null --data-binary '40/smoke.example.test,' "$url&sid=$sid"
+          sleep 2
+          answer="$(socket "$url&sid=$sid")"
+          case "$answer" in 40/smoke.example.test,*) ;; *) echo "::error::Live updates do not connect: $answer"; exit 1 ;; esac
           # Every upgrade runs this.
           docker exec -u frappe -w /home/frappe/frappe-bench smoke bench --site smoke.example.test migrate > /tmp/migrate.log 2>&1 \
             || { tail -40 /tmp/migrate.log; echo "::error::bench migrate failed."; exit 1; }

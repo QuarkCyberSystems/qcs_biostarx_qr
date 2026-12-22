@@ -52,6 +52,7 @@ config.update(
 	redis_socketio="redis://127.0.0.1:11000",
 	socketio_port=9000,
 	webserver_port=8000,
+	webserver_host="127.0.0.1",  # live updates check the login here, not at the public address
 	chromium_path="/usr/lib/chromium/chromium-headless-shell",
 )
 json.dump(config, open(path, "w"), indent=1)

@@ -1,7 +1,7 @@
 # One container, one volume. Copy .env.example to .env, set the values, then: docker compose up -d
 services:
   qcs-biostarx-qr:
-    image: ${REGISTRY:-cr.quarkcs.com}/qcsem/qcs-biostarx-qr:${IMAGE_TAG:?set IMAGE_TAG in .env, for example 16.1.5}
+    image: ${REGISTRY:-cr.quarkcs.com}/qcsem/qcs-biostarx-qr:${IMAGE_TAG:?set IMAGE_TAG in .env, for example 16.1.6}
     restart: unless-stopped
     env_file: .env
     ports:

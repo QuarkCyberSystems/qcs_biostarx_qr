@@ -62,7 +62,10 @@ COPY supervisord.conf /opt/supervisord.conf
 COPY entrypoint.sh first_boot.py /opt/
 RUN chmod 755 /opt/entrypoint.sh
 
+# The proxy in front ends HTTPS and says so in X-Forwarded-Proto. Without trusting it, nginx takes the site for
+# plain HTTP and refuses live updates (403), because the browser's origin is https.
 ENV SITE_NAME="" \
+	TRUST_UPSTREAM_FORWARDED_PROTO=on \
 	NGINX_LISTEN_PORT=8080
 
 VOLUME ["/data"]

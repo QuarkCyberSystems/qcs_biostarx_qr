@@ -104,6 +104,14 @@ jobs:
           echo "scheduler: $scheduler, time zone: $zone"
           [ "$scheduler" = 1 ] && [ "$zone" = Asia/Dubai ] \
             || { echo "::error::The scheduler or the time zone is not set after the first start."; exit 1; }
+          # Live updates and the browser files that Frappe loads from node_modules (see docker/prune-node.sh).
+          for path in '/socket.io/?EIO=4&transport=polling' /assets/frappe/node_modules/ace-builds/src-min-noconflict/ace.js \
+            /assets/frappe/node_modules/photoswipe/src/photoswipe.css /assets/frappe/node_modules/html5-qrcode/html5-qrcode.min.js; do
+            curl -fsS -o /dev/null "http://127.0.0.1:18080$path" || { docker logs smoke | tail -40; echo "::error::$path does not load."; exit 1; }
+          done
+          # Every upgrade runs this.
+          docker exec -u frappe -w /home/frappe/frappe-bench smoke bench --site smoke.example.test migrate > /tmp/migrate.log 2>&1 \
+            || { tail -40 /tmp/migrate.log; echo "::error::bench migrate failed."; exit 1; }
           # A restart keeps the data and must not create the site again.
           docker restart smoke
           for _ in $(seq 1 60); do

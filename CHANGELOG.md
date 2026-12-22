@@ -38,6 +38,17 @@ When asked to "bump the version" or "update the changelog":
 
 
 
+## [16.1.6] - 2026-12-22
+
+### Added
+- **`docker/SECURITY.md`:** what a vulnerability scan of the image reports, which findings have no fix yet, and why they are accepted for now.
+- **Docker install guide:** a proxy example that lets only the API address through from the internet.
+
+### Changed
+- **Docker image: the Node build tools are gone.** `docker/prune-node.sh` removes npm, yarn, esbuild and Frappe's build-time packages after the web files are built, and keeps the live-update server and the files the admin pages load. They made up most of the fixable findings in the vulnerability scan of 16.1.5. Web files, custom Website Themes and Studio apps can no longer be built inside the container.
+- **Docker image: the live-update server uses a current `ws`** in place of the vulnerable 8.11.0 that `socket.io-adapter` pins.
+- **Publish image:** the smoke test also checks live updates, the browser files and `bench migrate`.
+
 ## [16.1.5] - 2026-12-22
 
 ### Added

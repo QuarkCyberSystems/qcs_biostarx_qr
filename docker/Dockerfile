@@ -12,7 +12,7 @@ ARG APP_URL=https://github.com/QuarkCyberSystems/qcs_biostarx_qr
 ARG APP_REF
 
 USER frappe
-RUN test -n "${APP_REF}" || { echo "APP_REF (a tag such as v16.1.2) is required"; exit 1; } \
+RUN test -n "${APP_REF}" || { echo "APP_REF (a tag such as v16.1.5) is required"; exit 1; } \
 	&& printf '[{"url":"%s","branch":"%s"}]' "${APP_URL}" "${APP_REF}" > /tmp/apps.json \
 	&& bench init \
 		--apps_path=/tmp/apps.json \

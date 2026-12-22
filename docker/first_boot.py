@@ -2,7 +2,8 @@
 
 Run by entrypoint.sh as the frappe user, after bench new-site. Reads SITE_NAME, ADMIN_PASSWORD,
 ADMIN_GENERATED and the optional BIOSTAR_URL, BIOSTAR_LOGIN, BIOSTAR_PASSWORD (or BIOSTAR_PASSWORD_FILE),
-BIOSTAR_VERIFY_SSL and API_USER_EMAIL. Writes the generated credentials to /data/secrets/credentials.txt.
+BIOSTAR_VERIFY_SSL, API_USER_EMAIL and TIME_ZONE. Writes the generated credentials to
+/data/secrets/credentials.txt.
 """
 
 import os
@@ -26,6 +27,7 @@ def main():
 		lines.append("administrator_password: (the one you set in ADMIN_PASSWORD)")
 
 	mark_setup_complete()
+	set_system_defaults()
 	email, key, secret = create_api_user()
 	lines += [f"api_user: {email}", f"api_key: {key}", f"api_secret: {secret}"]
 	lines.append("test_connection: " + configure_biostar())
@@ -46,6 +48,13 @@ def mark_setup_complete():
 		frappe.db.set_single_value("System Settings", "setup_complete", 1)
 	except Exception as e:
 		print(f"[first-boot] Could not mark the setup as complete: {e}")
+
+
+def set_system_defaults():
+	"""The skipped setup wizard would have set these: else no job is scheduled and dates are in Indian time."""
+	frappe.db.set_single_value("System Settings", "time_zone", os.environ.get("TIME_ZONE") or "Asia/Dubai")
+	frappe.db.set_single_value("System Settings", "enable_scheduler", 1)
+	frappe.clear_cache()
 
 
 def create_api_user():

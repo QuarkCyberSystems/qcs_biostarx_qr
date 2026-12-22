@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to publish, for example 16.1.2 (default: __version__ on version-16)"
+        description: "Version to publish, for example 16.1.5 (default: __version__ on version-16)"
         required: false
 
 permissions:
@@ -55,6 +55,8 @@ jobs:
             || { echo "::error::The release tag v$version does not exist. Merge the release PR into version-16 first."; exit 1; }
           git merge-base --is-ancestor "v$version" HEAD \
             || { echo "::error::v$version is not on version-16."; exit 1; }
+          git show "v$version:docker/.env.example" | grep -qx "IMAGE_TAG=$version" \
+            || { echo "::error::IMAGE_TAG in docker/.env.example is not $version. Clients copy that file."; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "IMAGE=$REGISTRY/$(echo "$REGISTRY_PATH" | tr '[:upper:]' '[:lower:]')/qcs-biostarx-qr" >> "$GITHUB_ENV"
 
@@ -95,6 +97,13 @@ jobs:
           cat /tmp/answer.json; echo
           [ "$code" = 503 ] && grep -q not_configured /tmp/answer.json \
             || { docker logs smoke | tail -80; echo "::error::Expected 503 not_configured, got $code."; exit 1; }
+          # The first start must turn the scheduler on and set the time zone.
+          setting() { docker exec -u frappe -w /home/frappe/frappe-bench smoke bench --site smoke.example.test \
+            execute frappe.db.get_single_value --args "['System Settings', '$1']" | tail -1 | tr -d '"'; }
+          scheduler="$(setting enable_scheduler)"; zone="$(setting time_zone)"
+          echo "scheduler: $scheduler, time zone: $zone"
+          [ "$scheduler" = 1 ] && [ "$zone" = Asia/Dubai ] \
+            || { echo "::error::The scheduler or the time zone is not set after the first start."; exit 1; }
           # A restart keeps the data and must not create the site again.
           docker restart smoke
           for _ in $(seq 1 60); do

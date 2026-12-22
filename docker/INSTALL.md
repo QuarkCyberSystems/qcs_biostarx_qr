@@ -7,8 +7,10 @@ One container holds everything: the app, the database and the workers. All data 
 - A Linux server with Docker Engine and Compose v2 (2 vCPU, 4 GB RAM, 40 GB disk).
 - A public host name for the site (the name Salesforce calls) and a TLS certificate from a public
   authority, on your reverse proxy or firewall. Salesforce rejects self-signed certificates.
-- The proxy forwards `https://<site name>` to `http://<this server>:8080`. Keep that port closed to the
-  internet: it serves plain HTTP for your proxy only.
+- The proxy forwards `https://<site name>` to port 8080 on this server. By default the port answers only on
+  the server itself (`127.0.0.1`). If the proxy is another machine, set `HTTP_BIND_ADDRESS` in `.env` to this
+  server's private IP address. Keep the port closed to the internet: it serves plain HTTP, and Docker opens
+  published ports past host firewalls such as `ufw`.
 - This server can reach BioStar X over HTTPS (port 8443 by default), and `cr.quarkcs.com` to pull the image
   (skip this for an offline install, below).
 
@@ -19,7 +21,7 @@ One container holds everything: the app, the database and the workers. All data 
 docker login cr.quarkcs.com
 
 # 2. Configure
-cp .env.example .env && chmod 600 .env && nano .env     # set IMAGE_TAG, SITE_NAME, and optionally BIOSTAR_*
+cp .env.example .env && chmod 600 .env && nano .env     # set SITE_NAME, and HTTP_BIND_ADDRESS, TIME_ZONE, BIOSTAR_* if needed
 
 # 3. Start. The first start creates the database and the site; allow 2 to 4 minutes.
 docker compose up -d
@@ -31,7 +33,8 @@ docker compose exec qcs-biostarx-qr cat /data/secrets/credentials.txt
 
 Copy the credentials somewhere safe, then give the API key and secret to whoever configures Salesforce.
 The file stays on the data volume; delete it from there if you prefer (`rm /data/secrets/credentials.txt`
-inside the container).
+inside the container). If you set `ADMIN_PASSWORD` or `BIOSTAR_PASSWORD` in `.env`, empty them now: they are only
+read on the first start.
 
 ## Configure BioStar X
 
@@ -61,7 +64,7 @@ missing or disabled.
 ## Upgrade
 
 ```bash
-sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=16.1.3/' .env
+sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<new version>/' .env
 docker compose pull
 docker compose up -d
 ```
@@ -69,8 +72,9 @@ docker compose up -d
 On start the container notices the new version, takes a backup, and migrates the site. Backups are in
 the data volume under `sites/<site name>/private/backups`. Copy them off the server on your usual schedule.
 
-**Rollback:** set the previous tag and restore the backup taken before the upgrade. Changing the tag back is not
-enough after a migrate.
+**Rollback:** changing the tag back is not enough after a migrate; the backup taken by the upgrade must be restored
+too. Note that backup's file name first (see "Restore a backup"), because going back to the previous tag takes
+another backup. Then set the previous `IMAGE_TAG`, run `docker compose up -d`, wait for `healthy`, and restore.
 
 ## Offline install
 
@@ -82,6 +86,22 @@ continue from step 2 with the same `IMAGE_TAG`.
 The volume `qcs-biostarx-qr-data` holds everything. Either copy the backups described above, or stop the
 container and copy the volume. A restore onto another server needs the whole volume, because the BioStar X
 password is encrypted with a key stored in the site's `site_config.json`.
+
+### Restore a backup
+
+```bash
+# List the backups, newest first
+docker compose exec qcs-biostarx-qr bash -c 'ls -t /data/sites/$SITE_NAME/private/backups/*-database.sql.gz'
+
+# Restore one of them (this replaces the site's current data)
+docker compose exec -e BACKUP=<full path from the list> qcs-biostarx-qr bash -c '
+  cd /home/frappe/frappe-bench && runuser -u frappe -- env HOME=/home/frappe \
+  bench --site "$SITE_NAME" restore "$BACKUP" --force \
+  --db-root-username root --db-root-password "$(cat /data/secrets/db_root_password)"'
+```
+
+Codes issued after the backup was taken are no longer in the log. The next call for such a user issues a new
+code, and the earlier card stays on the user in BioStar X until you remove it there.
 
 ## Troubleshooting
 

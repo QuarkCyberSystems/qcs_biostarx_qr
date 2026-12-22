@@ -9,8 +9,13 @@ BENCH=/home/frappe/frappe-bench
 DATA=/data
 SECRETS=$DATA/secrets
 IMAGE_VERSION=$(cat /opt/image-version)
+export TIME_ZONE="${TIME_ZONE:-Asia/Dubai}"
 as_frappe() { runuser -u frappe -- env HOME=/home/frappe PATH="$PATH" "$@"; }
 log() { echo "[qcs-biostarx-qr] $*"; }
+
+# Checked before anything is created: a typo must not leave a half-made site behind.
+$BENCH/env/bin/python -c "import sys, zoneinfo; zoneinfo.ZoneInfo(sys.argv[1])" "$TIME_ZONE" 2>/dev/null \
+	|| { log "TIME_ZONE '$TIME_ZONE' is not a known time zone; use a name such as Asia/Dubai"; exit 1; }
 
 mkdir -p $DATA/sites $DATA/mysql $DATA/redis $DATA/logs $SECRETS /run/mysqld
 chown mysql:mysql $DATA/mysql /run/mysqld

@@ -52,8 +52,6 @@ location = /api/method/qcs_biostarx_qr.api.assign_code {
 location / { return 404; }
 ```
 
-What a vulnerability scan of the image reports, and why, is in [SECURITY.md](SECURITY.md).
-
 ## Configure BioStar X
 
 If you did not set `BIOSTAR_URL` in `.env`, open `https://<site name>/app/biostarx-qr-settings`, log in as
